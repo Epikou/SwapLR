@@ -8,6 +8,7 @@ public sealed class Settings
 {
     public string? SpeakerId { get; set; }
     public string? RelayId { get; set; }
+    public string Language { get; set; } = "en";
     public bool Swap { get; set; } = true;
     public bool Exclusive { get; set; } = true;
     public bool Active { get; set; }

@@ -14,6 +14,46 @@ static class Program
     {
         Realtime.ConfigureProcess();
 
+        // Contrôle du dictionnaire de textes (développement).
+        int check = Array.IndexOf(args, "--loccheck");
+        if (check >= 0)
+        {
+            var problems = Loc.Check();
+            if (Loc.T("__absente__") != "__absente__") problems.Add("une clé inconnue doit renvoyer la clé");
+            Loc.Language = "xx";
+            if (Loc.T("Start") != "Turn on") problems.Add("une langue inconnue doit donner l'anglais");
+            foreach (var (code, _) in Loc.Languages)
+            {
+                Loc.Language = code;
+                try { Loc.T("Delay", 9); Loc.T("UpdAvailable", "1.0"); Loc.T("UpdFailed", "x"); Loc.T("UpdCheckFailed", "x"); Loc.T("UpdDownloading", 50); }
+                catch (Exception ex) { problems.Add($"{code} : {ex.Message}"); }
+            }
+            File.WriteAllText(args[check + 1], problems.Count == 0 ? $"OK {Loc.Count} clés" : string.Join("\n", problems));
+            return problems.Count == 0 ? 0 : 1;
+        }
+
+        // Mise à jour sans interface (développement) : installe la dernière version publiée si elle est plus récente.
+        int update = Array.IndexOf(args, "--selfupdate");
+        if (update >= 0)
+        {
+            string result;
+            try
+            {
+                var latest = Updater.GetLatestAsync().GetAwaiter().GetResult();
+                if (latest == null) result = "aucune version publiée";
+                else if (!Updater.IsNewer(latest)) result = $"à jour ({Updater.CurrentText}, publiée {latest.Tag})";
+                else
+                {
+                    string file = Updater.DownloadAsync(latest, _ => { }).GetAwaiter().GetResult();
+                    Updater.ApplyAndRestart(file, minimized: true);
+                    result = $"{Updater.CurrentText} -> {latest.Tag} installée, relancée";
+                }
+            }
+            catch (Exception ex) { result = "ERREUR : " + ex; }
+            File.WriteAllText(args[update + 1], result);
+            return 0;
+        }
+
         int test = Array.IndexOf(args, "--selftest");
         if (test >= 0) return SelfTest(args[test + 1], args.Length > test + 2 ? args[test + 2] : null);
 
@@ -37,7 +77,10 @@ static class Program
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += (_, e) => e.Handled = true;
 
-            var window = new MainWindow(Settings.Load());
+            var loaded = Settings.Load();
+            int lang = Array.IndexOf(args, "--lang");       // pour les images de contrôle
+            if (lang >= 0) loaded.Language = args[lang + 1];
+            var window = new MainWindow(loaded);
             app.SessionEnding += (_, _) => window.ReleaseNow();
             AppDomain.CurrentDomain.ProcessExit += (_, _) => window.ReleaseNow();
 

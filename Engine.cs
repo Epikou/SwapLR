@@ -7,7 +7,7 @@ namespace SwapLR;
 
 public sealed record AudioDevice(string Id, string Name, bool Disabled)
 {
-    public string Label => Disabled ? Name + "  (désactivée)" : Name;
+    public string Label => Disabled ? $"{Name}  ({Loc.T("Disabled")})" : Name;
 }
 
 /// <summary>
@@ -200,7 +200,7 @@ public sealed class Engine
         {
             this.owner = owner;
             speaker = enumerator.GetDevice(speakerId);
-            if (speaker.State != DeviceState.Active) throw new InvalidOperationException("L'enceinte n'est pas branchée.");
+            if (speaker.State != DeviceState.Active) throw new InvalidOperationException(Loc.T("SpeakerMissing"));
 
             relay = enumerator.GetDevice(relayId);
             if (relay.State == DeviceState.Disabled)
@@ -214,7 +214,7 @@ public sealed class Engine
                     relay = enumerator.GetDevice(relayId);
                 }
             }
-            if (relay.State != DeviceState.Active) throw new InvalidOperationException("La sortie relais n'est pas disponible.");
+            if (relay.State != DeviceState.Active) throw new InvalidOperationException(Loc.T("RelayMissing"));
 
             try
             {

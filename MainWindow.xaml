@@ -145,6 +145,38 @@
             </Setter>
         </Style>
 
+        <!-- Pastille de choix (langue). -->
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Weak}"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" CornerRadius="15" Background="{StaticResource Card}" BorderThickness="1" BorderBrush="{StaticResource Line}" Padding="12,0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{StaticResource FocusRing}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Interrupteur. -->
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="{StaticResource Text}"/>
@@ -181,7 +213,7 @@
         <!-- Mise à jour disponible -->
         <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{StaticResource Card2}" BorderBrush="{StaticResource Accent}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
             <DockPanel>
-                <Button x:Name="UpdateInstallButton" DockPanel.Dock="Right" Style="{StaticResource Btn}" Content="Installer" MinHeight="30" Click="OnInstallUpdate"/>
+                <Button x:Name="UpdateInstallButton" DockPanel.Dock="Right" Style="{StaticResource Btn}" MinHeight="30" Click="OnInstallUpdate"/>
                 <TextBlock x:Name="UpdateBannerText" VerticalAlignment="Center" FontSize="13"/>
             </DockPanel>
         </Border>
@@ -192,16 +224,16 @@
                 <Ellipse x:Name="StateDot" DockPanel.Dock="Left" Width="12" Height="12" Fill="#9A9A9A" Margin="0,0,11,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="DelayText" DockPanel.Dock="Right" Foreground="{StaticResource Weak}" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0"/>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="StateText" Text="Arrêté" FontSize="16"/>
+                    <TextBlock x:Name="StateText" FontSize="16"/>
                     <TextBlock x:Name="StateDetail" Foreground="{StaticResource Weak}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="Collapsed"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <TextBlock Text="Enceinte" Foreground="{StaticResource Weak}" FontSize="12.5" Margin="2,14,0,5"/>
+        <TextBlock x:Name="SpeakerLabel" Foreground="{StaticResource Weak}" FontSize="12.5" Margin="2,14,0,5"/>
         <ComboBox x:Name="SpeakerBox" SelectionChanged="OnDeviceChanged"/>
 
-        <Button x:Name="RunButton" Style="{StaticResource Primary}" Content="Activer" Click="OnRun" Margin="0,14,0,0"/>
+        <Button x:Name="RunButton" Style="{StaticResource Primary}" Click="OnRun" Margin="0,14,0,0"/>
 
         <!-- Options avancées, repliées par défaut -->
         <ToggleButton x:Name="AdvancedToggle" Click="OnAdvancedToggled" Margin="0,10,0,0" Cursor="Hand" FocusVisualStyle="{x:Null}" Foreground="{StaticResource Weak}">
@@ -209,7 +241,7 @@
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="4,6" BorderThickness="1" BorderBrush="Transparent">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <TextBlock Text="Options avancées" FontSize="12.5" VerticalAlignment="Center"/>
+                            <TextBlock Text="{TemplateBinding Content}" FontSize="12.5" VerticalAlignment="Center"/>
                             <Path x:Name="Arrow" Data="M0,0 L4.5,4.5 L9,0" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Margin="8,2,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
                         </StackPanel>
                     </Border>
@@ -231,16 +263,15 @@
         </ToggleButton>
 
         <StackPanel x:Name="AdvancedPanel" Visibility="Collapsed" Margin="0,4,0,4">
-            <TextBlock Text="Sortie relais" Foreground="{StaticResource Weak}" FontSize="12.5" Margin="2,4,0,5"/>
+            <TextBlock x:Name="RelayLabel" Foreground="{StaticResource Weak}" FontSize="12.5" Margin="2,4,0,5"/>
             <ComboBox x:Name="RelayBox" SelectionChanged="OnDeviceChanged"/>
-            <TextBlock Foreground="{StaticResource Weak}" FontSize="12" TextWrapping="Wrap" Margin="2,6,0,0"
-                       Text="Une sortie où rien n'est branché. Windows lui envoie le son, SwapLR le récupère, l'inverse et le joue sur l'enceinte."/>
+            <TextBlock x:Name="RelayHelp" Foreground="{StaticResource Weak}" FontSize="12" TextWrapping="Wrap" Margin="2,6,0,0"/>
 
             <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,8"/>
-            <CheckBox x:Name="SwapBox" Content="Inverser gauche et droite" Click="OnSwapChanged"/>
-            <CheckBox x:Name="ExclusiveBox" Content="Retard minimal (enceinte réservée à SwapLR)" Click="OnExclusiveChanged" Margin="0,4,0,0"/>
-            <CheckBox x:Name="AutostartBox" Content="Lancer au démarrage de Windows" Click="OnAutostartChanged" Margin="0,4,0,0"/>
-            <CheckBox x:Name="CloseToTrayBox" Content="Réduire près de l'heure à la fermeture" Click="OnCloseToTrayChanged" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SwapBox" Click="OnSwapChanged"/>
+            <CheckBox x:Name="ExclusiveBox" Click="OnExclusiveChanged" Margin="0,4,0,0"/>
+            <CheckBox x:Name="AutostartBox" Click="OnAutostartChanged" Margin="0,4,0,0"/>
+            <CheckBox x:Name="CloseToTrayBox" Click="OnCloseToTrayChanged" Margin="0,4,0,0"/>
 
             <Grid Margin="0,12,0,0">
                 <Grid.ColumnDefinitions>
@@ -248,11 +279,15 @@
                     <ColumnDefinition Width="8"/>
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Style="{StaticResource Btn}" Content="◀  Tester gauche" Click="OnTestLeft"/>
-                <Button Grid.Column="2" Style="{StaticResource Btn}" Content="Tester droite  ▶" Click="OnTestRight"/>
+                <Button x:Name="TestLeftButton" Grid.Column="0" Style="{StaticResource Btn}" Padding="6,0" Click="OnTestLeft"/>
+                <Button x:Name="TestRightButton" Grid.Column="2" Style="{StaticResource Btn}" Padding="6,0" Click="OnTestRight"/>
             </Grid>
 
             <Border Height="1" Background="{StaticResource Line}" Margin="0,14,0,10"/>
+            <DockPanel Margin="0,0,0,10">
+                <TextBlock x:Name="LanguageLabel" DockPanel.Dock="Left" Foreground="{StaticResource Weak}" FontSize="12.5" VerticalAlignment="Center" Margin="2,0,10,0"/>
+                <StackPanel x:Name="LanguageList" Orientation="Horizontal"/>
+            </DockPanel>
             <TextBlock x:Name="VersionText" Foreground="{StaticResource Weak}" FontSize="12.5" Margin="2,0,0,6"/>
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -260,8 +295,8 @@
                     <ColumnDefinition Width="8"/>
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
-                <Button x:Name="CheckUpdateButton" Grid.Column="0" Style="{StaticResource Btn}" Content="Chercher une mise à jour" FontSize="13" Padding="6,0" Click="OnCheckUpdate"/>
-                <Button x:Name="ForceUpdateButton" Grid.Column="2" Style="{StaticResource Btn}" Content="Forcer la réinstallation" FontSize="13" Padding="6,0" Click="OnForceUpdate"/>
+                <Button x:Name="CheckUpdateButton" Grid.Column="0" Style="{StaticResource Btn}" FontSize="13" Padding="6,0" Click="OnCheckUpdate"/>
+                <Button x:Name="ForceUpdateButton" Grid.Column="2" Style="{StaticResource Btn}" FontSize="13" Padding="6,0" Click="OnForceUpdate"/>
             </Grid>
             <TextBlock x:Name="UpdateStatus" Foreground="{StaticResource Weak}" FontSize="12" TextWrapping="Wrap" Margin="2,6,0,0" Visibility="Collapsed"/>
         </StackPanel>

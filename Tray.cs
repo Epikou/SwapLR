@@ -61,15 +61,15 @@ public sealed class Tray : IDisposable
         icon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
 
         // Le menu n'est reconstruit que si son contenu change.
-        string k = active.ToString();
+        string k = $"{Loc.Language}|{active}";
         if (k == key) return;
         key = k;
 
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("Ouvrir", null, (_, _) => window.ShowFromTray());
-        menu.Items.Add(active ? "Arrêter" : "Activer", null, (_, _) => window.ToggleRun());
+        menu.Items.Add(Loc.T("TrayOpen"), null, (_, _) => window.ShowFromTray());
+        menu.Items.Add(Loc.T(active ? "Stop" : "Start"), null, (_, _) => window.ToggleRun());
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("Quitter", null, (_, _) => window.Quit());
+        menu.Items.Add(Loc.T("TrayQuit"), null, (_, _) => window.Quit());
 
         var old = icon.ContextMenuStrip;
         icon.ContextMenuStrip = menu;
@@ -78,7 +78,7 @@ public sealed class Tray : IDisposable
 
     public void ShowHint()
     {
-        try { icon.ShowBalloonTip(3000, "SwapLR", "SwapLR reste actif ici, près de l'heure.", WinForms.ToolTipIcon.None); }
+        try { icon.ShowBalloonTip(3000, "SwapLR", Loc.T("TrayHint"), WinForms.ToolTipIcon.None); }
         catch (Exception) { }
     }
 

@@ -31,7 +31,16 @@ public partial class MainWindow : Window
             DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref dark, sizeof(int));
         };
 
+        Loc.Language = settings.Language;
         tray = new Tray(this);
+        foreach (var (code, label) in Loc.Languages)
+        {
+            var chip = new RadioButton { Content = label, Tag = code, Style = (Style)FindResource("Chip"), GroupName = "language", IsChecked = code == Loc.Language };
+            chip.Click += OnLanguage;
+            LanguageList.Children.Add(chip);
+        }
+        // Code de langue inconnu dans les réglages : l'anglais est affiché, sa pastille est cochée.
+        if (!Loc.Languages.Any(l => l.Code == Loc.Language)) ((RadioButton)LanguageList.Children[0]).IsChecked = true;
         engine.Swap = settings.Swap;
         SwapBox.IsChecked = settings.Swap;
         engine.Exclusive = settings.Exclusive;
@@ -41,6 +50,7 @@ public partial class MainWindow : Window
         AdvancedToggle.IsChecked = settings.Advanced;
         AdvancedPanel.Visibility = settings.Advanced ? Visibility.Visible : Visibility.Collapsed;
         VersionText.Text = $"SwapLR {Updater.CurrentText}";
+        ApplyTexts();
         _ = CheckUpdateAsync(silent: true, force: false);
         LoadDevices();
 
@@ -51,6 +61,44 @@ public partial class MainWindow : Window
         if (settings.Active) Apply();
         else Task.Run(() => Engine.RepairDefault(settings.SpeakerId, settings.RelayId));
         Refresh();
+    }
+
+    // ------------------------------------------------------------------ langue
+
+    void OnLanguage(object sender, RoutedEventArgs e)
+    {
+        settings.Language = Loc.Language = (string)((RadioButton)sender).Tag;
+        settings.Save();
+        ApplyLanguage();
+    }
+
+    /// <summary>Repose tous les textes dans la langue choisie. Ne touche pas au moteur : le son continue.</summary>
+    void ApplyLanguage()
+    {
+        ApplyTexts();
+        LoadDevices();      // le suffixe « désactivée » des sorties est traduit
+        if (error != null) error = null;
+        if (pendingUpdate != null) UpdateBannerText.Text = Loc.T("UpdAvailable", pendingUpdate.Tag.TrimStart('v'));
+        UpdateStatus.Visibility = Visibility.Collapsed;
+        Refresh();
+    }
+
+    void ApplyTexts()
+    {
+        SpeakerLabel.Text = Loc.T("Speaker");
+        RelayLabel.Text = Loc.T("Relay");
+        RelayHelp.Text = Loc.T("RelayHelp");
+        AdvancedToggle.Content = Loc.T("Advanced");
+        SwapBox.Content = Loc.T("Swap");
+        ExclusiveBox.Content = Loc.T("Exclusive");
+        AutostartBox.Content = Loc.T("Autostart");
+        CloseToTrayBox.Content = Loc.T("CloseToTray");
+        TestLeftButton.Content = Loc.T("TestLeft");
+        TestRightButton.Content = Loc.T("TestRight");
+        LanguageLabel.Text = Loc.T("Language");
+        CheckUpdateButton.Content = Loc.T("CheckUpdate");
+        ForceUpdateButton.Content = Loc.T("ForceUpdate");
+        UpdateInstallButton.Content = Loc.T("UpdInstall");
     }
 
     // ------------------------------------------------------------------ périphériques
@@ -106,7 +154,7 @@ public partial class MainWindow : Window
     {
         if (!settings.Active && (settings.SpeakerId == null || settings.RelayId == null))
         {
-            error = "Choisis d'abord l'enceinte et la sortie relais.";
+            error = Loc.T("ChooseFirst");
             Refresh();
             return;
         }
@@ -167,24 +215,24 @@ public partial class MainWindow : Window
         Color color;
         if (busy && settings.Active && !running)
         {
-            state = "Démarrage…";
+            state = Loc.T("Starting");
             color = Color.FromRgb(0xE6, 0xAA, 0x28);
         }
         else if (running)
         {
-            state = engine.Swap ? "Activé" : "Activé, sans inversion";
-            delay = $"retard ~{engine.TotalMs:0} ms";
+            state = Loc.T(engine.Swap ? "On" : "OnNoSwap");
+            delay = Loc.T("Delay", engine.TotalMs.ToString("0"));
             color = Color.FromRgb(0x3C, 0xB4, 0x64);
         }
         else if (settings.Active)
         {
-            state = "En attente";
-            detail ??= "L'enceinte ou la sortie relais n'est pas disponible.";
+            state = Loc.T("Waiting");
+            detail ??= Loc.T("Unavailable");
             color = Color.FromRgb(0xDC, 0x50, 0x50);
         }
         else
         {
-            state = "Arrêté";
+            state = Loc.T("Off");
             color = Color.FromRgb(0x9A, 0x9A, 0x9A);
         }
         StateText.Text = state;
@@ -192,8 +240,8 @@ public partial class MainWindow : Window
         StateDetail.Text = detail ?? "";
         StateDetail.Visibility = detail == null ? Visibility.Collapsed : Visibility.Visible;
         StateDot.Fill = new SolidColorBrush(color);
-        RunButton.Content = settings.Active ? "Arrêter" : "Activer";
-        tray.Update(color, running ? $"SwapLR : {state}, {delay}" : "SwapLR : " + state, settings.Active);
+        RunButton.Content = Loc.T(settings.Active ? "Stop" : "Start");
+        tray.Update(color, running ? $"SwapLR: {state}, {delay}" : "SwapLR: " + state, settings.Active);
     }
 
     // ------------------------------------------------------------------ options
@@ -258,27 +306,27 @@ public partial class MainWindow : Window
         if (updating) return;
         try
         {
-            if (!silent) SetUpdateStatus("Recherche…");
+            if (!silent) SetUpdateStatus(Loc.T("UpdChecking"));
             var latest = await Updater.GetLatestAsync();
             if (latest == null)
             {
-                if (!silent) SetUpdateStatus("Aucune version publiée pour l'instant.");
+                if (!silent) SetUpdateStatus(Loc.T("UpdNoRelease"));
                 return;
             }
             if (force) await InstallAsync(latest);
             else if (Updater.IsNewer(latest))
             {
                 pendingUpdate = latest;
-                string text = $"Version {latest.Tag.TrimStart('v')} disponible";
+                string text = Loc.T("UpdAvailable", latest.Tag.TrimStart('v'));
                 UpdateBannerText.Text = text;
                 UpdateBanner.Visibility = Visibility.Visible;
                 if (!silent) SetUpdateStatus(text + ".");
             }
-            else if (!silent) SetUpdateStatus("SwapLR est à jour.");
+            else if (!silent) SetUpdateStatus(Loc.T("UpdUpToDate"));
         }
         catch (Exception ex)
         {
-            if (!silent) SetUpdateStatus("Recherche impossible : " + ex.Message);
+            if (!silent) SetUpdateStatus(Loc.T("UpdCheckFailed", ex.Message));
         }
     }
 
@@ -291,7 +339,7 @@ public partial class MainWindow : Window
         {
             void Progress(int percent) => Dispatcher.BeginInvoke(() =>
             {
-                string text = $"Téléchargement… {percent} %";
+                string text = Loc.T("UpdDownloading", percent);
                 SetUpdateStatus(text);
                 UpdateBannerText.Text = text;
             });
@@ -309,8 +357,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            SetUpdateStatus("Mise à jour impossible : " + ex.Message);
-            if (pendingUpdate != null) UpdateBannerText.Text = $"Version {pendingUpdate.Tag.TrimStart('v')} disponible";
+            SetUpdateStatus(Loc.T("UpdFailed", ex.Message));
+            if (pendingUpdate != null) UpdateBannerText.Text = Loc.T("UpdAvailable", pendingUpdate.Tag.TrimStart('v'));
             updating = false;
             CheckUpdateButton.IsEnabled = ForceUpdateButton.IsEnabled = UpdateInstallButton.IsEnabled = true;
         }
