@@ -113,6 +113,10 @@ sealed class RenderStream : IDisposable
     Thread? thread;
     volatile bool stop;
     int late;
+    double maxGap;
+
+    /// <summary>Plus long intervalle entre deux réveils du pilote depuis la dernière lecture de cette valeur (ms).</summary>
+    public double TakeMaxGap() { double g = maxGap; maxGap = 0; return g; }
 
     public int Rate { get; }
     public int Channels { get; }
@@ -295,7 +299,9 @@ sealed class RenderStream : IDisposable
             if (!ready.WaitOne(200)) continue;
             if (stop) break;
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((now - last) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > limit) late++;
+            double gap = (now - last) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (gap > limit) late++;
+            if (gap > maxGap) maxGap = gap;
             last = now;
 
             Marshal.ThrowExceptionForHR(render.GetBuffer(bufferFrames, out IntPtr data));
@@ -368,6 +374,13 @@ sealed class CaptureStream : IDisposable
     readonly AutoResetEvent ready = new(false);
     Thread? thread;
     volatile bool stop;
+    int discontinuities;
+    double maxGap;
+
+    /// <summary>Blocs que Windows signale comme discontinus (du son a été perdu avant la capture).</summary>
+    public int Discontinuities => discontinuities;
+    /// <summary>Plus long intervalle entre deux blocs captés depuis la dernière lecture (ms).</summary>
+    public double TakeMaxGap() { double g = maxGap; maxGap = 0; return g; }
 
     public int Rate { get; }
     public int Channels { get; }
@@ -401,6 +414,8 @@ sealed class CaptureStream : IDisposable
                 var raw = new float[Rate * Channels];
                 var stereo = new float[Rate * 2];
                 Marshal.ThrowExceptionForHR(client.Start());
+                long last = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool first = true;
                 while (!stop)
                 {
                     ready.WaitOne(20);
@@ -409,6 +424,12 @@ sealed class CaptureStream : IDisposable
                         Marshal.ThrowExceptionForHR(capture.GetNextPacketSize(out uint next));
                         if (next == 0) break;
                         Marshal.ThrowExceptionForHR(capture.GetBuffer(out IntPtr data, out uint frames, out int flags, out _, out _));
+                        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                        double gap = (now - last) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        if (gap > maxGap) maxGap = gap;
+                        last = now;
+                        if ((flags & 1) != 0 && !first) discontinuities++;
+                        first = false;
                         int n = (int)Math.Min(frames, (uint)(raw.Length / Channels));
                         if ((flags & Wasapi.Silent) != 0) Array.Clear(stereo, 0, n * 2);
                         else if (Channels == 2) Marshal.Copy(data, stereo, 0, n * 2);

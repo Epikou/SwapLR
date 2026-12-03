@@ -32,6 +32,8 @@ public sealed class Engine
     /// <summary>Parler directement au pilote de l'enceinte : le retard le plus court, mais elle est réservée à SwapLR.</summary>
     public bool Exclusive = true;
     public int Late => session?.Late ?? 0;
+    /// <summary>Une ligne de mesures pour le journal ; nul si l'inversion ne tourne pas.</summary>
+    public string? Stats() => session?.Stats();
 
     public double LatencyMs => session?.Buffer.LatencyMs ?? 0;
     /// <summary>Retard ajouté, estimé : l'avance minimale gardée dans le tampon, plus le trajet vers l'enceinte.
@@ -187,6 +189,20 @@ public sealed class Engine
         volatile bool disposing;
         volatile float gain = 1f;
         public int Late => output?.Late ?? 0;
+        int clipped;
+        float peakOut;
+
+        public string Stats()
+        {
+            if (output == null || capture == null || relayVolume == null || speakerVolume == null) return "";
+            float peak = peakOut;
+            peakOut = 0;
+            return $"{(Failed ? "ECHEC " : "")}mode={output.Mode} tardifs={output.Late} ecartLecture={output.TakeMaxGap():0.0}ms " +
+                   $"ecartCapture={capture.TakeMaxGap():0.0}ms discontinus={capture.Discontinuities} " +
+                   $"{Buffer.Stats()} gain={gain:0.000} crete={peak:0.000} satures={clipped} " +
+                   $"relais={relayVolume.MasterVolumeLevel:0.0}dB/{relayVolume.MasterVolumeLevelScalar * 100:0}%{(relayVolume.Mute ? "/muet" : "")} " +
+                   $"enceinte={speakerVolume.MasterVolumeLevel:0.0}dB/{speakerVolume.MasterVolumeLevelScalar * 100:0}%{(speakerVolume.Mute ? "/muet" : "")}";
+        }
 
         public readonly DriftBuffer Buffer = null!;
         public readonly string Info = "";
@@ -249,6 +265,8 @@ public sealed class Engine
                     float peak = 0;
                     for (int i = 0; i < n; i++) { float a = Math.Abs(block[i]); if (a > peak) peak = a; }
                     if (peak > Peak) Peak = peak;
+                    if (peak > peakOut) peakOut = peak;
+                    if (peak > 1f) for (int i = 0; i < n; i++) if (Math.Abs(block[i]) > 1f) clipped++;
                     if (peak > 1e-4f && FirstSignalTick == 0) FirstSignalTick = Stopwatch.GetTimestamp();
                     if (owner.Swap)
                         for (int i = 0; i < n; i += 2) (block[i], block[i + 1]) = (block[i + 1], block[i]);
@@ -430,6 +448,14 @@ public sealed class Engine
         /// <summary>Niveau le plus bas atteint sur la dernière seconde : l'avance réelle du son.</summary>
         public double FloorMs { get { lock (gate) return floor / 2 * 1000.0 / rate; } }
         public int Underruns { get { lock (gate) return underruns; } }
+        long added, dropped;
+        int skips;
+        public string Stats()
+        {
+            lock (gate)
+                return $"vide={underruns} sauts={skips} plancher={floor / 2 * 1000.0 / rate:0.0}ms moyen={average / 2 * 1000.0 / rate:0.0}ms " +
+                       $"marge+={extra / 2 * 1000.0 / rate:0.0}ms ajoutes={added} retires={dropped}";
+        }
 
         int ToSamples(double ms) => (int)(rate * ms / 1000) * 2;
 
@@ -447,6 +473,7 @@ public sealed class Engine
                     skip = Math.Min(skip - skip % 2, count);
                     read = (read + skip) % ring.Length;
                     count -= skip;
+                    skips++;
                 }
 
                 int write = (read + count) % ring.Length;
@@ -495,12 +522,14 @@ public sealed class Engine
                                 if (read >= ring.Length) read = 0;
                                 count -= 2;
                                 toDrop -= 2;
+                                dropped++;
                             }
                             else if (toAdd > 0 && o < end)
                             {
                                 buffer[o++] = left;
                                 buffer[o++] = right;
                                 toAdd -= 2;
+                                added++;
                             }
                         }
                     }

@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     readonly Tray tray;
     readonly DispatcherTimer timer;
     bool loading, busy, quitting, updating;
+    int ticks;
     Updater.Release? pendingUpdate;
     string? error;
     long lastAttempt;
@@ -178,12 +179,15 @@ public partial class MainWindow : Window
             string? failure = null;
             try
             {
-                if (active && speaker != null && relay != null) engine.Start(speaker, relay);
-                else engine.Stop();
+                // Dernières mesures avant un arrêt ou un redémarrage : c'est souvent là qu'un défaut se voit.
+                try { var line = engine.Stats(); if (!string.IsNullOrEmpty(line)) Log.Write("avant arrêt : " + line); } catch (Exception) { }
+                if (active && speaker != null && relay != null) { engine.Start(speaker, relay); Log.Write($"--- DÉMARRÉ (v{Updater.CurrentText}) : {engine.Info} ; {engine.Detail}"); }
+                else { engine.Stop(); Log.Write("--- ARRÊTÉ"); }
             }
             catch (Exception ex)
             {
                 failure = ex.Message;
+                Log.Write("ÉCHEC du démarrage : " + ex.Message);
                 try { engine.Stop(); } catch (Exception) { }
             }
             Dispatcher.BeginInvoke(() =>
@@ -204,6 +208,9 @@ public partial class MainWindow : Window
     {
         // Enceinte débranchée, sortie retirée… : on relâche tout, puis on réessaie toutes les 3 secondes.
         if (settings.Active && !busy && !engine.Running && Environment.TickCount64 - lastAttempt > 3000) Apply();
+        // Journal de diagnostic : une ligne de mesures toutes les 10 secondes pendant que l'inversion tourne.
+        if (++ticks % 10 == 0 && engine.Running)
+            Task.Run(() => { try { var line = engine.Stats(); if (!string.IsNullOrEmpty(line)) Log.Write(line); } catch (Exception) { } });
         Refresh();
     }
 
